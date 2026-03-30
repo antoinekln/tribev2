@@ -9,6 +9,25 @@ build/
 cache/
 *.data
 *.pkl
+*.pth
+*.pt
+*.ckpt
+*.bin
+*.h5
+*.onnx
+*.weights
+*.model
+*.joblib
+*.npy
+*.npz
+*.safetensors
+*.gguf
+*.mar
+*.msgpack
+*.pb
+*.tflite
+*.mlmodel
+*.coreml
 
 .ipynb_checkpoints/
 *.mp3
@@ -28,8 +47,12 @@ lightning_logs/
 wandb/
 
 # Testing / type-checking
+.DS_Store
+
+# Log files
+*.log
+
+# Large directories
+tribev2_huggingface/
 .pytest_cache/
 .mypy_cache/
-
-# OS
-.DS_Store

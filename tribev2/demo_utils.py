@@ -9,6 +9,11 @@
 import logging
 import typing as tp
 from pathlib import Path
+import pathlib
+import platform
+
+if platform.system() == 'Windows':
+    pathlib.PosixPath = pathlib.WindowsPath
 
 import numpy as np
 import pandas as pd
@@ -64,7 +69,7 @@ def download_file(url: str, path: str | Path) -> Path:
 
 
 def get_audio_and_text_events(
-    events: pd.DataFrame, audio_only: bool = False
+    events: pd.DataFrame, audio_only: bool = False, language: str = "english"
 ) -> pd.DataFrame:
     """Run the audio/video-to-text pipeline on an events DataFrame.
 
@@ -80,7 +85,7 @@ def get_audio_and_text_events(
     if not audio_only:
         transforms.extend(
             [
-                ExtractWordsFromAudio(),
+                ExtractWordsFromAudio(language=language),
                 AddText(),
                 AddSentenceToWords(max_unmatched_ratio=0.05),
                 AddContextToWords(
@@ -127,7 +132,7 @@ class TextToEvents(pydantic.BaseModel):
             "timeline": "default",
             "subject": "default",
         }
-        return get_audio_and_text_events(pd.DataFrame([audio_event]))
+        return get_audio_and_text_events(pd.DataFrame([audio_event]), language=lang)
 
 
 class TribeModel(TribeExperiment):
@@ -198,7 +203,7 @@ class TribeModel(TribeExperiment):
         else:
             from huggingface_hub import hf_hub_download
 
-            repo_id = str(checkpoint_dir)
+            repo_id = checkpoint_dir.as_posix()
             config_path = hf_hub_download(repo_id, "config.yaml")
             ckpt_path = hf_hub_download(repo_id, checkpoint_name)
         with open(config_path, "r") as f:
@@ -245,6 +250,7 @@ class TribeModel(TribeExperiment):
         text_path: str | None = None,
         audio_path: str | None = None,
         video_path: str | None = None,
+        language: str = "english",
     ) -> pd.DataFrame:
         """Build an events DataFrame from exactly one input source.
 
@@ -317,7 +323,7 @@ class TribeModel(TribeExperiment):
             "timeline": "default",
             "subject": "default",
         }
-        return get_audio_and_text_events(pd.DataFrame([event]))
+        return get_audio_and_text_events(pd.DataFrame([event]), language=language)
 
     def predict(
         self, events: pd.DataFrame, verbose: bool = True

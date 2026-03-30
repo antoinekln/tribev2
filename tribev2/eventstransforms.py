@@ -98,46 +98,48 @@ class ExtractWordsFromAudio(EventsTransform):
         import subprocess
         import tempfile
 
-        language_codes = dict(
-            english="en", french="fr", spanish="es", dutch="nl", chinese="zh"
-        )
-        if language not in language_codes:
-            raise ValueError(f"Language {language} not supported")
+        language_codes = {
+            "english": "en", "en": "en",
+            "french": "fr", "fr": "fr",
+            "spanish": "es", "es": "es",
+            "dutch": "nl", "nl": "nl",
+            "chinese": "zh", "zh": "zh"
+        }
+        if language.lower() not in language_codes:
+            raise ValueError(f"Language {language} not supported. Use one of: {list(set(language_codes.keys()))}")
+        
+        target_lang = language_codes[language.lower()]
 
+        # Determine align model (only for English by default in TRIBE v2)
+        align_model = "WAV2VEC2_ASR_LARGE_LV60K_960H" if target_lang == "en" else None
+        
         device = "cuda" if torch.cuda.is_available() else "cpu"
-        compute_type = "float16"
+        compute_type = "float16" if device == "cuda" else "int8"
 
         with tempfile.TemporaryDirectory() as output_dir:
-            logger.info("Running whisperx via uvx...")
+            logger.info(f"Running whisperx via uvx (lang={target_lang}, device={device}, compute={compute_type})...")
             cmd = [
                 "uvx",
                 "whisperx",
                 str(wav_filename),
-                "--model",
-                "large-v3",
-                "--language",
-                language_codes[language],
-                "--device",
-                device,
-                "--compute_type",
-                compute_type,
-                "--batch_size",
-                "16",
-                "--align_model",
-                "WAV2VEC2_ASR_LARGE_LV60K_960H" if language == "english" else "",
-                "--output_dir",
-                output_dir,
-                "--output_format",
-                "json",
+                "--model", "large-v3",
+                "--language", target_lang,
+                "--device", device,
+                "--compute_type", compute_type,
+                "--batch_size", "16",
+                "--output_dir", output_dir,
+                "--output_format", "json",
             ]
-            cmd = [c for c in cmd if c]  # remove empty args
+            if align_model:
+                cmd.extend(["--align_model", align_model])
+
             env = {k: v for k, v in os.environ.items() if k != "MPLBACKEND"}
             result = subprocess.run(cmd, capture_output=True, text=True, env=env)
             if result.returncode != 0:
                 raise RuntimeError(f"whisperx failed:\n{result.stderr}")
 
             json_path = Path(output_dir) / f"{wav_filename.stem}.json"
-            transcript = json.loads(json_path.read_text())
+            transcript = json.loads(json_path.read_text(encoding="utf-8"))
 
         words = []
         for i, segment in enumerate(transcript["segments"]):
